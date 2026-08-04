@@ -7,9 +7,9 @@ An [n8n](https://n8n.io/) community node for Yelp: search businesses, get full b
 ## What it does
 
 One node, three operations:
-- **Search Businesses** — find businesses by term and location (one item per result)
-- **Get Business Details** — full details for a business by its Yelp place ID
-- **Get Reviews** — reviews for a business by its Yelp place ID (one item per review)
+- **Search Businesses** - find businesses by term and location, or from a pasted Yelp search URL (one item per result)
+- **Get Business Details** - full details for a business from its Yelp URL, place ID or alias
+- **Get Reviews** - reviews for a business from its Yelp URL, place ID or alias (one item per review)
 
 It also works as an **AI Agent tool**, so an agent can look up Yelp data on demand.
 
@@ -39,30 +39,36 @@ The node also supports **Apify OAuth2** if you prefer to connect that way.
 
 ## Operations
 
+You can point every operation at a Yelp URL copied straight from your browser, so you never have to look up an ID by hand.
+
 ### Search Businesses
 | Parameter | Description |
 | --- | --- |
+| Yelp Search URL | Paste a Yelp search results URL. The term, location, category, sort order and filters are read out of it, and URL values win over the fields below. Supply this or Location. The page offset in the URL is ignored. Optional. |
 | Search Term | What to search for. Optional. |
-| Location | The location to search within. Required. |
+| Location | The location to search within. Required unless a Yelp Search URL is given. |
 | Category Filter | Yelp category alias. Optional. |
-| Sort By | recommended, rating, review_count, etc. Optional. |
+| Sort By | recommended, rating, review_count. Optional. |
 | Maximum Pages | How many result pages to fetch. |
+| Yelp Domain | Regional Yelp domain, e.g. `www.yelp.co.uk`. A short form like `yelp.co.uk` is expanded for you. Optional. |
 
 ### Get Business Details
 | Parameter | Description |
 | --- | --- |
-| Place ID | The Yelp place ID. Required. |
+| Business (URL, Place ID, or Alias) | A Yelp business page URL, the encoded place ID, or the alias. Required. A URL is converted locally, so it costs no extra. |
 | Include Full Menu | Include the full menu in the result. |
+| Yelp Domain | Regional Yelp domain the business is on. A pasted regional URL sets this automatically. Optional. |
 
 ### Get Reviews
 | Parameter | Description |
 | --- | --- |
-| Place ID | The Yelp place ID. Required. |
-| Sort By | yelp_sort, newest, highest_rated, etc. Optional. |
-| Minimum Rating | Only reviews at or above this rating. Optional. |
-| Maximum Pages | How many review pages to fetch. |
+| Business (URL, Place ID, or Alias) | A Yelp business page URL, the encoded place ID, or the alias. Required. A URL or alias is resolved for you, which adds one `place_resolved` event; an encoded place ID skips that fee. |
+| Sort By | relevance_desc, date_desc, date_asc, rating_desc, rating_asc, elites_desc. Optional. |
+| Rating Filter | Keep only these star ratings, e.g. `5` or `4,5`. Optional. |
+| Maximum Pages | How many review pages to fetch, up to 49 reviews each. |
+| Yelp Domain | Regional Yelp domain the business is on. A pasted regional URL sets this automatically. Optional. |
 
-Every operation has an **Output** parameter: **Simplified** (default — a compact, AI-friendly object) or **Raw** (every field the API returns). Simplified is used automatically when the node runs as an AI Agent tool.
+Every operation has an **Output** parameter: **Simplified** (default, a compact AI-friendly object) or **Raw** (every field the API returns). Simplified is used automatically when the node runs as an AI Agent tool.
 
 ## Output
 
@@ -78,11 +84,15 @@ Every operation has an **Output** parameter: **Simplified** (default — a compa
 2. **Yelp** → Search Businesses: Location `Austin, TX`, Search Term `coffee`, Output `Simplified`.
 3. **Google Sheets**: append each `title` and `placeIds`.
 
+Or skip the fields entirely: run the search on yelp.com, copy the address bar, and paste it into **Yelp Search URL**.
+
 ### 2. Pull details and reviews for a business
 
-1. **Yelp** → Get Business Details with a Place ID.
-2. **Yelp** → Get Reviews with the same Place ID.
+1. **Yelp** → Get Business Details, pasting the business page URL (or its place ID).
+2. **Yelp** → Get Reviews for the same business.
 3. **Aggregate** or **AI** node: summarize sentiment.
+
+Chaining from a search is cheapest: a search result's `placeIds[0]` is the encoded place ID, which needs no resolution step.
 
 ### 3. Let an AI Agent answer Yelp questions
 

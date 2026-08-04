@@ -15,20 +15,29 @@ export function buildActorInput(
 	if (opKey === 'search') {
 		const input: Record<string, any> = {
 			search_term: context.getNodeParameter('searchTerm', itemIndex, '') as string,
-			location: context.getNodeParameter('location', itemIndex),
+			location: context.getNodeParameter('location', itemIndex, '') as string,
 			sort_by: context.getNodeParameter('searchSortBy', itemIndex),
 			max_pages: context.getNodeParameter('searchMaxPages', itemIndex),
 		};
 		const category = context.getNodeParameter('categoryFilter', itemIndex, '') as string;
 		if (category) input.category_filter = category;
+		// A pasted search URL carries the term, location, category, sort and
+		// filters. Values in the URL win over the fields above.
+		const searchUrl = context.getNodeParameter('searchUrl', itemIndex, '') as string;
+		if (searchUrl) input.search_url = searchUrl;
+		const searchDomain = context.getNodeParameter('searchYelpDomain', itemIndex, '') as string;
+		if (searchDomain) input.yelp_domain = searchDomain;
 		return input;
 	}
 
 	if (opKey === 'business') {
-		return {
+		const input: Record<string, any> = {
 			place_ids: [context.getNodeParameter('businessPlaceId', itemIndex)],
 			full_menu: context.getNodeParameter('fullMenu', itemIndex),
 		};
+		const businessDomain = context.getNodeParameter('businessYelpDomain', itemIndex, '') as string;
+		if (businessDomain) input.yelp_domain = businessDomain;
+		return input;
 	}
 
 	// reviews
@@ -39,6 +48,8 @@ export function buildActorInput(
 	};
 	const rating = context.getNodeParameter('reviewsRating', itemIndex, '') as string;
 	if (rating) input.rating = rating;
+	const reviewsDomain = context.getNodeParameter('reviewsYelpDomain', itemIndex, '') as string;
+	if (reviewsDomain) input.yelp_domain = reviewsDomain;
 	return input;
 }
 
@@ -52,20 +63,20 @@ const resourceProperties: INodeProperties[] = [
 			{
 				name: 'Get Business Details',
 				value: 'getBusinessDetails',
-				action: 'Get business details by place ID',
-				description: 'Get full details for a business by its Yelp place ID',
+				action: 'Get business details by URL or place ID',
+				description: 'Get full details for a business from its Yelp URL, place ID or alias',
 			},
 			{
 				name: 'Get Reviews',
 				value: 'getReviews',
 				action: 'Get reviews for a business',
-				description: 'Get reviews for a business by its Yelp place ID',
+				description: 'Get reviews for a business from its Yelp URL, place ID or alias',
 			},
 			{
 				name: 'Search Businesses',
 				value: 'searchBusinesses',
-				action: 'Search businesses by location',
-				description: 'Search Yelp businesses by term and location',
+				action: 'Search businesses by location or search URL',
+				description: 'Search Yelp businesses by term and location, or from a pasted Yelp search URL',
 			},
 		],
 		default: 'searchBusinesses',
@@ -73,6 +84,16 @@ const resourceProperties: INodeProperties[] = [
 ];
 
 const searchProperties: INodeProperties[] = [
+	{
+		displayName: 'Yelp Search URL',
+		name: 'searchUrl',
+		type: 'string',
+		default: '',
+		placeholder: 'e.g. https://www.yelp.com/search?find_desc=coffee&find_loc=New+York%2C+NY',
+		description:
+			'Paste a Yelp search results URL from your browser. The search term, location, category, sort order and filters are read out of it, and values in the URL take precedence over the fields below. Supply this or Location. The page offset in the URL is ignored, use Maximum Pages instead.',
+		displayOptions: { show: { operation: ['searchBusinesses'] } },
+	},
 	{
 		displayName: 'Search Term',
 		name: 'searchTerm',
@@ -86,10 +107,9 @@ const searchProperties: INodeProperties[] = [
 		displayName: 'Location',
 		name: 'location',
 		type: 'string',
-		required: true,
 		default: '',
 		placeholder: 'e.g. Austin, TX',
-		description: 'The location to search within',
+		description: 'The location to search within. Required unless you paste a Yelp Search URL above.',
 		displayOptions: { show: { operation: ['searchBusinesses'] } },
 	},
 	{
@@ -119,17 +139,28 @@ const searchProperties: INodeProperties[] = [
 		description: 'How many result pages to fetch',
 		displayOptions: { show: { operation: ['searchBusinesses'] } },
 	},
+	{
+		displayName: 'Yelp Domain',
+		name: 'searchYelpDomain',
+		type: 'string',
+		default: '',
+		placeholder: 'e.g. www.yelp.co.uk',
+		description:
+			'Regional Yelp domain to search. Leave empty for the US site. A short form like yelp.co.uk is expanded for you, and a pasted regional search URL sets this automatically.',
+		displayOptions: { show: { operation: ['searchBusinesses'] } },
+	},
 ];
 
 const businessProperties: INodeProperties[] = [
 	{
-		displayName: 'Place ID',
+		displayName: 'Business (URL, Place ID, or Alias)',
 		name: 'businessPlaceId',
 		type: 'string',
 		required: true,
 		default: '',
-		placeholder: 'e.g. WavvLdfdP6g8aZTtbBQHTw',
-		description: 'The Yelp place ID of the business',
+		placeholder: 'e.g. https://www.yelp.com/biz/maman-new-york-22',
+		description:
+			'The business to look up: a Yelp business page URL pasted from your browser, the encoded place ID (e.g. DE0ROwygh-86i4s-WLp8wQ), or the alias (e.g. maman-new-york-22). A URL is converted locally, so it costs no extra.',
 		displayOptions: { show: { operation: ['getBusinessDetails'] } },
 	},
 	{
@@ -140,17 +171,28 @@ const businessProperties: INodeProperties[] = [
 		description: 'Whether to include the full menu in the result',
 		displayOptions: { show: { operation: ['getBusinessDetails'] } },
 	},
+	{
+		displayName: 'Yelp Domain',
+		name: 'businessYelpDomain',
+		type: 'string',
+		default: '',
+		placeholder: 'e.g. www.yelp.co.uk',
+		description:
+			'Regional Yelp domain the business is on. Only needed for a bare alias or ID from a non-US site; a pasted regional URL sets this automatically.',
+		displayOptions: { show: { operation: ['getBusinessDetails'] } },
+	},
 ];
 
 const reviewsProperties: INodeProperties[] = [
 	{
-		displayName: 'Place ID',
+		displayName: 'Business (URL, Place ID, or Alias)',
 		name: 'reviewsPlaceId',
 		type: 'string',
 		required: true,
 		default: '',
-		placeholder: 'e.g. WavvLdfdP6g8aZTtbBQHTw',
-		description: 'The Yelp place ID of the business to get reviews for',
+		placeholder: 'e.g. https://www.yelp.com/biz/maman-new-york-22',
+		description:
+			'The business to get reviews for: a Yelp business page URL pasted from your browser, the encoded place ID (e.g. ED7A7vDdg8yLNKJTSVHHmg), or the alias (e.g. maman-new-york-22). A URL or alias is resolved for you, which adds one place_resolved event to the run; an encoded place ID skips that fee.',
 		displayOptions: { show: { operation: ['getReviews'] } },
 	},
 	{
@@ -158,17 +200,19 @@ const reviewsProperties: INodeProperties[] = [
 		name: 'reviewsSortBy',
 		type: 'string',
 		default: '',
-		placeholder: 'e.g. yelp_sort, newest, highest_rated',
-		description: 'How to sort the reviews. Leave empty for Yelp default.',
+		placeholder: 'e.g. date_desc, rating_desc, elites_desc',
+		description:
+			'How to sort the reviews: relevance_desc, date_desc, date_asc, rating_desc, rating_asc or elites_desc. Leave empty for Yelp default.',
 		displayOptions: { show: { operation: ['getReviews'] } },
 	},
 	{
-		displayName: 'Minimum Rating',
+		displayName: 'Rating Filter',
 		name: 'reviewsRating',
 		type: 'string',
 		default: '',
-		placeholder: 'e.g. 4',
-		description: 'Only return reviews with at least this star rating. Optional.',
+		placeholder: 'e.g. 5 or 4,5',
+		description:
+			'Keep only reviews with these star ratings. A single value or a comma-separated list. Optional.',
 		displayOptions: { show: { operation: ['getReviews'] } },
 	},
 	{
@@ -177,7 +221,17 @@ const reviewsProperties: INodeProperties[] = [
 		type: 'number',
 		default: 1,
 		typeOptions: { minValue: 1 },
-		description: 'How many review pages to fetch',
+		description: 'How many review pages to fetch, up to 49 reviews each',
+		displayOptions: { show: { operation: ['getReviews'] } },
+	},
+	{
+		displayName: 'Yelp Domain',
+		name: 'reviewsYelpDomain',
+		type: 'string',
+		default: '',
+		placeholder: 'e.g. www.yelp.co.uk',
+		description:
+			'Regional Yelp domain the business is on. Only needed for a bare alias or ID from a non-US site; a pasted regional URL sets this automatically.',
 		displayOptions: { show: { operation: ['getReviews'] } },
 	},
 ];
